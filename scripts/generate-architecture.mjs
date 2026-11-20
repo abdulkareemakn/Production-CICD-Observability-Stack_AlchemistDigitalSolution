@@ -1,18 +1,31 @@
 #!/usr/bin/env node
 /**
- * Generates the architecture diagram SVG that is embedded in the root README.md.
+ * Generates the architecture diagram SVG embedded in the root README.md.
  *
- * Run from anywhere with:
- *   node pele/generate-architecture.mjs
+ * Run with: node scripts/generate-architecture.mjs
  *
- * The Mermaid source below is rendered with Pele (a synchronous Mermaid -> SVG
- * renderer) and written to `architecture.svg` at the repository root.
+ * Pele (a synchronous Mermaid -> SVG renderer) is fetched from a CDN at runtime,
+ * so no local install or node_modules directory is needed. Requires Node 20+
+ * and network access.
  */
 
 import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { render } from 'pele';
+
+const PELE_URL = 'https://cdn.jsdelivr.net/npm/pele@1.13.0/dist/pele.js';
+
+async function loadPele() {
+  const response = await fetch(PELE_URL);
+  if (!response.ok) {
+    throw new Error(`Could not load Pele from CDN: ${response.status} ${response.statusText}`);
+  }
+  const source = await response.text();
+  // The dist bundle is self-contained ESM, so a data URL import works in Node.
+  return import(`data:text/javascript,${encodeURIComponent(source)}`);
+}
+
+const { render } = await loadPele();
 
 // --- Diagram source -------------------------------------------------------
 

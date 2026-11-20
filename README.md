@@ -26,3 +26,5 @@ See [backend/README.md](backend/README.md) and
 ## Architecture Diagram
 
 ![Architecture Diagram](architecture.svg)
+
+Regenerate the SVG with `node scripts/generate-architecture.mjs` (it loads Pele from a CDN).
