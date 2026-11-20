@@ -17,3 +17,6 @@ wheels/
 # Local config and data
 .env
 *.db
+
+# Database backups
+backups/
