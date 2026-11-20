@@ -39,6 +39,8 @@ class LoanRead(BaseModel):
             self.status = "overdue"
         else:
             self.status = "active"
+        if self.status != "returned":
+            self.book.available = False
         return self
 
 
