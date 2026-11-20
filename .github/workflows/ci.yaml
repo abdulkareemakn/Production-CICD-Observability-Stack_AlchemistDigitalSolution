@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Create local env files
+        run: |
+          cat > .env <<'EOF'
+          POSTGRES_USER=ci
+          POSTGRES_PASSWORD=ci-test-password
+          POSTGRES_DB=backend
+          EOF
+          cat > backend/.env <<'EOF'
+          APP_NAME="Library Loan Management"
+          DEBUG=false
+          DATABASE_URL=postgresql+psycopg://ci:ci-test-password@db:5432/backend
+          CORS_ORIGINS=[]
+          EOF
+
+      - name: Validate compose file
+        run: docker compose config --quiet
+
+      - name: Lint Dockerfiles
+        run: |
+          docker run --rm -i hadolint/hadolint /bin/hadolint --ignore DL3066 - < backend/Dockerfile
+          docker run --rm -i hadolint/hadolint /bin/hadolint --ignore DL3066 - < frontend/Dockerfile
+
+      - name: Lint shell scripts
+        run: docker run --rm -v "$PWD:/mnt" koalaman/shellcheck:stable -e SC1091 scripts/backup_db.sh
+
+      - name: Build images
+        run: docker compose build
+
+      - name: Start stack
+        run: docker compose up -d
+
+      - name: Wait for API health
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost/api/health > /dev/null; then
+              echo "API is healthy"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "API did not become healthy" >&2
+          docker compose ps
+          exit 1
+
+      - name: Smoke test endpoints
+        run: |
+          curl -fsS http://localhost/api/health
+          echo
+          curl -fsS http://localhost/api/books
+          echo
+          curl -fsS http://localhost/ | grep -q '<div id="app">'
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
