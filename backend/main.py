@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
+from app.db.seed import seed_demo_data
 from app.db.session import SessionDep, engine
 from app.models import Base  # noqa: F401 - imports all models into Base.metadata
 from app.routers import books, health, loans, members, summary
@@ -20,6 +21,7 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
     try:
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.create_all)
+        await seed_demo_data()
     except Exception:
         logger.exception("Database initialization failed; readiness will report unavailable")
     yield
