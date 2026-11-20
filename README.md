@@ -23,22 +23,6 @@ to the frontend container (Nginx serving the built SolidJS assets) and
 PostgreSQL over the isolated `library-net` network; database files live in the
 named `postgres-data` volume, so they survive container recreation.
 
-## Folder structure
-
-```
-.
-├── compose.yaml              # builds/runs all four services
-├── default.conf              # Nginx reverse-proxy config, mounted read-only
-├── .env.example              # root-level env template (Postgres credentials)
-├── architecture.svg          # architecture diagram
-├── backend/                  # FastAPI application + Dockerfile
-├── frontend/                 # SolidJS application + Dockerfile
-├── scripts/
-│   ├── backup_db.sh          # timestamped pg_dump + 7-day cleanup
-│   └── generate-architecture.mjs
-└── .github/workflows/ci.yaml # CI pipeline
-```
-
 Per-service details live in [backend/README.md](backend/README.md) and
 [frontend/README.md](frontend/README.md).
 
@@ -64,20 +48,17 @@ Example `DATABASE_URL` for the Compose stack:
 ```bash
 cp .env.example .env
 cp backend/.env.example backend/.env
-# edit both files so the credentials match
 docker compose up --build
 ```
 
 The app is served at <http://localhost>. Interactive API docs are at
-<http://localhost/api/docs>. If port 80 is already in use, change the host side
-of the proxy mapping in `compose.yaml`, e.g. `"8080:80"`.
+<http://localhost/api/docs>. 
 
 ## Health checks
 
 The backend exposes liveness at `/api/health` and readiness at
 `/api/health/ready`. Compose uses the liveness endpoint for the API healthcheck
-and gates dependent services on `condition: service_healthy`. No legacy
-`/health` aliases exist.
+and gates dependent services on `condition: service_healthy`.
 
 ## Database backups
 
@@ -98,9 +79,3 @@ gunzip -c backups/<file>.sql.gz | docker compose exec -T db psql -U "$POSTGRES_U
 `docker compose config`, lints both Dockerfiles with Hadolint and the backup
 script with ShellCheck, builds the images, starts the stack, checks
 `/api/health` and `/api/books`, and tears everything down.
-
-## Regenerating the diagram
-
-```bash
-node scripts/generate-architecture.mjs
-```
