@@ -1,0 +1,19 @@
+node_modules/
+dist/
+.vite/
+*.log
+
+
+# Python-generated files
+__pycache__/
+*.py[oc]
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Local config and data
+.env
+*.db
