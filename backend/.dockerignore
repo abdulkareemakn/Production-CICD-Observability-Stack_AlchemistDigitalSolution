@@ -1,19 +1,9 @@
-node_modules/
-dist/
-.vite/
-*.log
-
-
-# Python-generated files
+.venv/
 __pycache__/
 *.py[oc]
-dist/
-wheels/
-*.egg-info
-
-# Virtual environments
-.venv
-
-# Local config and data
-.env
+*.egg-info/
+.pytest_cache/
 *.db
+*.log
+.env
+backups/

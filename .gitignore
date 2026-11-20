@@ -1,22 +1,21 @@
+# Python
+__pycache__/
+*.py[oc]
+.venv/
+*.egg-info/
+.pytest_cache/
+
+# Node
 node_modules/
 dist/
 .vite/
+coverage/
 *.log
-
-
-# Python-generated files
-__pycache__/
-*.py[oc]
-dist/
-wheels/
-*.egg-info
-
-# Virtual environments
-.venv
 
 # Local config and data
 .env
 *.db
-
-# Database backups
 backups/
+
+# Editors / OS
+.DS_Store
