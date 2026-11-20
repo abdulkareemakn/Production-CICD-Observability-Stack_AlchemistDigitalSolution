@@ -1,7 +1,7 @@
 [project]
-name = "backend"
+name = "library-loan-api"
 version = "0.1.0"
-description = "DevOps backend API"
+description = "Library loan management API"
 readme = "README.md"
 authors = [
     { name = "Abdul Kareem", email = "abdulkareemakn@proton.me" }

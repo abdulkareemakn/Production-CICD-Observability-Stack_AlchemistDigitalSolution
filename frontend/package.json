@@ -1,7 +1,8 @@
 {
-  "name": "frontend",
+  "name": "library-loan-frontend",
   "version": "0.1.0",
   "private": true,
+  "description": "SolidJS dashboard for the Library Loan Management API",
   "type": "module",
   "scripts": {
     "dev": "vite",
