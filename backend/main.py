@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.db.session import SessionDep, engine
 from app.models import Base  # noqa: F401 - imports all models into Base.metadata
-from app.routers import health, items
+from app.routers import books, health, loans, members, summary
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +44,10 @@ if settings.cors_origins:
     )
 
 app.include_router(health.router)
-app.include_router(items.router)
+app.include_router(books.router)
+app.include_router(members.router)
+app.include_router(loans.router)
+app.include_router(summary.router)
 
 
 @app.get("/api", include_in_schema=False)
