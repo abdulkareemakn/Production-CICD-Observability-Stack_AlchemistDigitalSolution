@@ -19,3 +19,5 @@ backups/
 
 # Editors / OS
 .DS_Store
+
+.deploy/

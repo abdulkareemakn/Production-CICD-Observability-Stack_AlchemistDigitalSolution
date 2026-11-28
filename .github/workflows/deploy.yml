@@ -1,73 +1,172 @@
-name: CI
+name: CI/CD
 
 on:
   push:
+    branches: [main]
   pull_request:
+    branches: [main]
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TRIVY_IMAGE: aquasec/trivy:0.76.2
+
 jobs:
-  ci:
+  lint-test-scan:
+    name: Lint, test & security scan
     runs-on: ubuntu-latest
     timeout-minutes: 15
-
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
-
-      - name: Create local env files
-        run: |
-          cat > .env <<'EOF'
-          POSTGRES_USER=ci
-          POSTGRES_PASSWORD=ci-test-password
-          POSTGRES_DB=backend
-          EOF
-          cat > backend/.env <<'EOF'
-          APP_NAME="Library Loan Management"
-          DEBUG=false
-          DATABASE_URL=postgresql+psycopg://ci:ci-test-password@db:5432/backend
-          CORS_ORIGINS=[]
-          EOF
+      - uses: actions/checkout@v7
 
       - name: Validate compose file
-        run: docker compose config --quiet
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
 
       - name: Lint Dockerfiles
         run: |
-          docker run --rm -i hadolint/hadolint /bin/hadolint --ignore DL3066 - < backend/Dockerfile
-          docker run --rm -i hadolint/hadolint /bin/hadolint --ignore DL3066 - < frontend/Dockerfile
+          for f in backend/Dockerfile frontend/Dockerfile nginx/Dockerfile; do
+            echo "::group::$f"
+            docker run --rm -i hadolint/hadolint:v2.14.0 hadolint - < "$f"
+            echo "::endgroup::"
+          done
 
       - name: Lint shell scripts
-        run: docker run --rm -v "$PWD:/mnt" koalaman/shellcheck:stable -e SC1091 scripts/backup_db.sh
+        run: docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:v0.11.0 scripts/*.sh
+
+      - uses: astral-sh/setup-uv@v10
+
+      - name: Lint backend
+        working-directory: backend
+        run: uvx ruff check .
+
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: frontend/package.json
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Typecheck and audit frontend
+        working-directory: frontend
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm typecheck
+          pnpm audit --prod --audit-level critical
+
+      - name: Trivy filesystem scan (dependencies, secrets, misconfig)
+        run: |
+          docker run --rm -v "$PWD:/src" "$TRIVY_IMAGE" fs \
+            --scanners vuln,secret,misconfig \
+            --severity CRITICAL --ignore-unfixed --exit-code 1 \
+            --skip-dirs /src/frontend/node_modules \
+            /src
+
+  build-push:
+    name: Build, smoke test & push images
+    needs: lint-test-scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set image names
+        run: |
+          echo "IMAGE_PREFIX=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/library-loan" >> "$GITHUB_ENV"
+          echo "IMAGE_TAG=${GITHUB_SHA}" >> "$GITHUB_ENV"
+          cp .env.example .env
 
       - name: Build images
         run: docker compose build
 
       - name: Start stack
-        run: docker compose up -d
-
-      - name: Wait for API health
-        run: |
-          for i in $(seq 1 30); do
-            if curl -fsS http://localhost/api/health > /dev/null; then
-              echo "API is healthy"
-              exit 0
-            fi
-            sleep 2
-          done
-          echo "API did not become healthy" >&2
-          docker compose ps
-          exit 1
+        run: docker compose up -d --no-build --wait --wait-timeout 180
 
       - name: Smoke test endpoints
         run: |
-          curl -fsS http://localhost/api/health
-          echo
-          curl -fsS http://localhost/api/books
-          echo
+          curl -fsS http://localhost/api/health | tee /dev/stderr | grep -q '"status":"ok"'
+          curl -fsS http://localhost/api/books > /dev/null
           curl -fsS http://localhost/ | grep -q '<div id="app">'
+          curl -fsSI http://localhost/ | grep -qi '^x-frame-options: DENY'
+
+      - name: Check auth rate limit
+        run: |
+          codes=$(for i in $(seq 1 10); do curl -s -o /dev/null -w '%{http_code}\n' http://localhost/api/auth/login; done)
+          echo "$codes" | sort | uniq -c
+          echo "$codes" | grep -q 429
+
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose ps && docker compose logs --tail 50
+
+      - name: Trivy image scan
+        run: |
+          for svc in frontend api proxy; do
+            echo "::group::$svc"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image \
+              --severity CRITICAL --ignore-unfixed --exit-code 1 \
+              "$IMAGE_PREFIX-$svc:$IMAGE_TAG"
+            echo "::endgroup::"
+          done
+
+      - name: Push images to GHCR
+        if: github.event_name == 'push'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker compose push app api proxy
 
       - name: Tear down
         if: always()
         run: docker compose down -v
+
+  deploy:
+    name: Deploy & verify
+    needs: build-push
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: production
+      url: ${{ vars.DEPLOY_URL }}
+    steps:
+      - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Deploy over SSH (rolls back on failed health check)
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+        run: |
+          ssh -i ~/.ssh/id_deploy "$DEPLOY_USER@$DEPLOY_HOST" \
+            "set -e; cd '$DEPLOY_PATH' && git fetch --quiet origin main && git checkout --quiet --force '$GITHUB_SHA' && ./scripts/deploy.sh '$GITHUB_SHA'"
+
+      - name: Verify public health endpoint
+        env:
+          DEPLOY_URL: ${{ vars.DEPLOY_URL }}
+        run: |
+          for i in $(seq 1 10); do
+            if curl -fsS "$DEPLOY_URL/api/health"; then exit 0; fi
+            sleep 3
+          done
+          echo "::error::$DEPLOY_URL/api/health is not healthy after deploy"
+          exit 1
