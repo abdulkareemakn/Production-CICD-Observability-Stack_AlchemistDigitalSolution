@@ -12,5 +12,8 @@ class Settings(BaseSettings):
     database_url: str = "sqlite+aiosqlite:///./app.db"
     cors_origins: list[str] = []
 
+    redis_url: str | None = None
+    cache_ttl_seconds: int = 30
+
 
 settings = Settings()

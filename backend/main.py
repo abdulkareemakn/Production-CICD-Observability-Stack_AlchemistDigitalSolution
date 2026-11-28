@@ -2,9 +2,10 @@ import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
+from app import cache
 from app.config import settings
 from app.db.seed import seed_demo_data
 from app.db.session import engine
@@ -26,6 +27,8 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
         logger.exception("Database initialization failed; readiness will report unavailable")
     yield
     await engine.dispose()
+    if cache.client is not None:
+        await cache.client.aclose()
 
 
 app = FastAPI(
@@ -44,6 +47,17 @@ if settings.cors_origins:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+@app.middleware("http")
+async def invalidate_cache_on_write(request: Request, call_next) -> Response:
+    response = await call_next(request)
+    if request.method in WRITE_METHODS and response.status_code < 400:
+        await cache.invalidate()
+    return response
+
 
 app.include_router(health.router)
 app.include_router(books.router)

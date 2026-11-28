@@ -8,13 +8,11 @@ router = APIRouter(prefix="/api/health", tags=["health"])
 
 @router.get("")
 async def liveness() -> dict[str, str]:
-    """The process is up and serving requests."""
     return {"status": "ok"}
 
 
 @router.get("/ready")
 async def readiness(session: SessionDep) -> dict[str, str]:
-    """The service can reach its dependencies (database)."""
     try:
         await session.execute(text("SELECT 1"))
     except Exception as exc:

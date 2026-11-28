@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException, Query, status
 
+from app import cache
 from app.db.session import SessionDep
 from app.repositories.book import BookRepository
 from app.schemas.book import BookCreate, BookRead, BookUpdate
@@ -19,12 +20,18 @@ async def list_books(
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
 ) -> list[BookRead]:
-    repository = BookRepository(session)
-    books = await repository.list(limit=limit, offset=offset)
-    return [
-        _as_read(book, await repository.active_loan_count(book.id) == 0)
-        for book in books
-    ]
+    async def load() -> list[dict]:
+        repository = BookRepository(session)
+        books = await repository.list(limit=limit, offset=offset)
+        return [
+            _as_read(book, await repository.active_loan_count(book.id) == 0).model_dump(
+                mode="json"
+            )
+            for book in books
+        ]
+
+    rows = await cache.cached(f"books:{limit}:{offset}", load)
+    return [BookRead.model_validate(row) for row in rows]
 
 
 @router.post("", response_model=BookRead, status_code=status.HTTP_201_CREATED)

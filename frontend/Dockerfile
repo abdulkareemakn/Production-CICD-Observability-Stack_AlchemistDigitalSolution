@@ -12,7 +12,6 @@ RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm build
 
-
 FROM nginx:alpine
 
 COPY --from=builder /app/dist /usr/share/nginx/html
