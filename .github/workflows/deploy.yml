@@ -46,6 +46,10 @@ jobs:
         working-directory: backend
         run: uvx ruff check .
 
+      - name: Run backend tests
+        working-directory: backend
+        run: uv sync --locked && uv run pytest -q
+
       - uses: pnpm/action-setup@v6
         with:
           package_json_file: frontend/package.json
