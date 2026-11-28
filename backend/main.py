@@ -9,7 +9,7 @@ from app import cache
 from app.config import settings
 from app.db.seed import seed_demo_data
 from app.db.session import engine
-from app.models import Base  # noqa: F401 - imports all models into Base.metadata
+from app.models import Base
 from app.routers import books, health, loans, members, summary
 
 logger = logging.getLogger(__name__)

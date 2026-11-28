@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -15,7 +15,7 @@ class LoanCreate(BaseModel):
 
 def _as_utc(value: datetime) -> datetime:
     """SQLite returns naive datetimes; treat them as UTC for comparisons."""
-    return value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
 
 
 class LoanRead(BaseModel):
@@ -35,7 +35,7 @@ class LoanRead(BaseModel):
     def set_status(self) -> "LoanRead":
         if self.returned_at is not None:
             self.status = "returned"
-        elif _as_utc(self.due_at) < datetime.now(timezone.utc):
+        elif _as_utc(self.due_at) < datetime.now(UTC):
             self.status = "overdue"
         else:
             self.status = "active"

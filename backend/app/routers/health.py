@@ -2,7 +2,9 @@ import os
 import time
 
 from fastapi import APIRouter, Response, status
+from redis.exceptions import RedisError
 from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
 
 from app import cache
 from app.config import settings
@@ -24,7 +26,7 @@ def _memory_rss_bytes() -> int | None:
 async def _database_status(session) -> str:
     try:
         await session.execute(text("SELECT 1"))
-    except Exception:
+    except (SQLAlchemyError, OSError):
         return "down"
     return "ok"
 
@@ -34,7 +36,7 @@ async def _redis_status() -> str:
         return "disabled"
     try:
         await cache.client.ping()
-    except Exception:
+    except (RedisError, OSError):
         return "down"
     return "ok"
 
