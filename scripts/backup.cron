@@ -1,1 +1,1 @@
-30 2 * * * /opt/library-loan/scripts/backup.sh >> /opt/library-loan/backups/backup.log 2>&1
+30 2 * * * /home/deploy/library-loan/scripts/backup.sh >> /home/deploy/library-loan/backups/backup.log 2>&1
