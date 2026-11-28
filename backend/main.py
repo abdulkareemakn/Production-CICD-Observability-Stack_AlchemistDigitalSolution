@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from prometheus_fastapi_instrumentator import Instrumentator
 
 from app import cache
 from app.config import settings
@@ -58,6 +59,10 @@ async def invalidate_cache_on_write(request: Request, call_next) -> Response:
         await cache.invalidate()
     return response
 
+
+Instrumentator(
+    excluded_handlers=["/metrics", "/api/health/live"],
+).instrument(app).expose(app, include_in_schema=False)
 
 app.include_router(health.router)
 app.include_router(books.router)
