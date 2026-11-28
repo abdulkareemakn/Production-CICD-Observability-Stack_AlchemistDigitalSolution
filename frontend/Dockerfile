@@ -22,3 +22,6 @@ COPY --from=builder --chown=nginx:nginx /app/dist /usr/share/nginx/html
 USER nginx
 
 EXPOSE 8080
+
+HEALTHCHECK --interval=10s --timeout=5s --retries=5 \
+    CMD wget -q -O /dev/null http://127.0.0.1:8080/ || exit 1

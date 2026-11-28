@@ -37,8 +37,11 @@ export interface Summary {
 }
 
 export interface Health {
-  status: string;
-  database?: string;
+  status: "ok" | "degraded" | "down";
+  version: string;
+  uptime_seconds: number;
+  memory_rss_bytes: number | null;
+  checks: { database: string; redis: string };
 }
 
 export interface BookPayload {

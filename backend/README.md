@@ -30,8 +30,8 @@ Defined in `app/config.py` and read from `backend/.env`:
 
 | Method | Path | Description |
 | ------ | ---- | ----------- |
-| GET | `/api/health` | Liveness |
-| GET | `/api/health/ready` | Readiness (checks DB) |
+| GET | `/api/health` | Status, uptime, memory, database and Redis checks (503 if the database is down) |
+| GET | `/api/health/live` | Liveness, used by the container HEALTHCHECK |
 | GET | `/api/summary` | Counts of books, members, active and overdue loans |
 | GET | `/api/books` | List books (`limit`, `offset`) |
 | POST | `/api/books` | Add a book |
