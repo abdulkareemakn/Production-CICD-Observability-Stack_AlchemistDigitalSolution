@@ -2,7 +2,7 @@ services:
   app:
     build: ./frontend
     networks:
-      - library-net
+      - edge
     restart: unless-stopped
 
   api:
@@ -12,7 +12,8 @@ services:
       - REDIS_URL=redis://redis:6379/0
       - CACHE_TTL_SECONDS=${CACHE_TTL_SECONDS:-30}
     networks:
-      - library-net
+      - edge
+      - data
     depends_on:
       db:
         condition: service_healthy
@@ -33,9 +34,8 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
-
     networks:
-      - library-net
+      - data
     restart: unless-stopped
 
   redis:
@@ -49,7 +49,7 @@ services:
       timeout: 3s
       retries: 5
     networks:
-      - library-net
+      - data
     restart: unless-stopped
 
   proxy:
@@ -62,11 +62,13 @@ services:
       app:
         condition: service_healthy
     networks:
-      - library-net
+      - edge
     restart: unless-stopped
 
 networks:
-  library-net:
+  edge:
+  data:
+    internal: true
 
 volumes:
   postgres-data:
